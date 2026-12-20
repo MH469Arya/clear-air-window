@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clear Air Window</title>
+<meta name="claude:search" content="A practice planner for a campus cricket team during winter smog. It compares PM2.5 estimates for each ground across upcoming practice slots, shows each estimate with an error bar, and lists which air-quality stations back it and when each last reported. White page with a yellow highlight on the recommended slot.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="config.js" onerror="void 0"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#5b6670,#9aa6b1);--line:light-dark(#e3e7eb,#262d34);--card:light-dark(#f6f8f9,#161c22);--y:#ffd84a;--g:#2f9e6b;--s:#7bb661;--m:#e0b12f;--p:#e7812f;--vp:#d4483b;--sv:#7a2342}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:0 20px 48px}
+h1,h2{font-weight:800;line-height:1.05;margin:0}
+h2{font-size:clamp(22px,3vw,30px);margin:40px 0 6px}
+.mute{color:var(--mute)}.small{font-size:13px}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:20px 0 8px}
+.brand{font-weight:800;font-size:18px}
+.status{font-size:13px;color:var(--mute)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:end;padding:18px 0 8px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.hero h1{font-size:clamp(32px,5vw,52px)}
+.slab{background:var(--y);color:#101418;border-radius:14px;padding:20px 22px}
+.slab .big{font-size:clamp(44px,7vw,72px);font-weight:800;line-height:1}
+.slab .unit{font-size:16px;font-weight:600}
+.slab p{margin:8px 0 0}
+.note{margin-top:12px;padding:12px 14px;border-left:4px solid var(--ink);background:var(--card);border-radius:0 10px 10px 0;font-size:15px}
+</style>
+<div class="top">
+  <div class="brand">Clear Air Window</div>
+  <div class="ctl">
+    <label class="small mute" for="dur">Session</label>
+    <select id="dur"><option value="1">1 h</option><option value="2" selected>2 h</option><option value="3">3 h</option></select>
+    <button id="refresh" type="button">Refresh</button>
+  </div>
+</div>
+<div class="status" id="status">Loading…</div>
+<section class="hero">
+  <div>
+    <h1 id="headline">Finding the cleanest practice window…</h1>
+    <p class="mute" id="subline"></p>
+    <div class="note" id="note" hidden></div>
+  </div>
+  <div class="slab" id="slab" hidden>
+    <div class="small"><b id="pickWhen"></b></div>
+    <div><span class="big" id="pickVal"></span> <span class="unit">µg/m³ PM2.5 <span id="pickSig"></span></span></div>
+    <p id="pickBand"></p>
+  </div>
+</section>
+
+<style>
+.grid{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.when{font-weight:700}
+.lanes{display:grid;gap:6px}
+.lane{display:grid;grid-template-columns:120px minmax(0,1fr) 128px;gap:10px;align-items:center;font-size:14px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.lane{grid-template-columns:90px minmax(0,1fr);}.lane .v{grid-column:2}}
+.track{position:relative;height:22px;border-radius:6px;overflow:hidden;display:flex}
+.track i{display:block;height:100%;opacity:.22}
+.rng{position:absolute;top:8px;height:6px;border-radius:3px;background:var(--ink);opacity:.35}
+.dot{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--ink);border:2px solid var(--bg)}
+.lane.best .track{outline:3px solid var(--y)}
+.v{font-variant-numeric:tabular-nums}
+.conf{display:inline-block;font-size:12px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);margin-left:4px}
+.conf.low{border-color:var(--p);color:var(--p)}.conf.high{border-color:var(--g);color:var(--g)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;opacity:.6}
+</style>
+<h2>Every option, with its error bar</h2>
+<p class="mute">Dot is the best estimate; the bar is ±1σ. The pick is the option whose <i>upper</i> end is lowest, so an uncertain ground has to be clearly better to win.</p>
+<div class="grid" id="slots"></div>
+<div class="legend" id="legend"></div>
+
+<style>
+.ev{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:12px}
+.gcard{background:var(--card);border-radius:14px;padding:18px}
+.gcard h3{margin:0 0 4px;font-size:20px}
+.st{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 0;border-top:1px solid var(--line)}
+.st .name{font-weight:700}
+.age{font-weight:700;font-variant-numeric:tabular-nums}
+.age.fresh{color:var(--g)}.age.ageing{color:var(--m)}.age.stale{color:var(--vp)}
+.share{grid-column:1/-1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.share i{display:block;height:100%;background:var(--ink)}
+</style>
+<h2>What each ground's number rests on</h2>
+<p class="mute">Stations within 25 km, how far they are, and when each last reported. The bar shows how much each one counts.</p>
+<div class="ev" id="evidence"></div>
+
+<style>
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:12px}
+.how div{border-top:3px solid var(--ink);padding-top:10px}
+.how b{display:block;margin-bottom:4px}
+</style>
+<h2>How a far, old reading is handled</h2>
+<div class="how">
+  <div><b>Shift it to the right hour</b>A dawn reading is scaled to the practice hour using the station's daily smog curve, learned from two weeks of its own history.</div>
+  <div><b>Widen the error bar</b>Uncertainty grows with distance, with every hour since the station last reported, and with how far ahead the slot is.</div>
+  <div><b>Weigh, don't average</b>Stations are merged by inverse variance: a fresh monitor next door dominates; a distant stale one only nudges.</div>
+  <div><b>Decide cautiously</b>Rank by estimate + 1σ. If a riskier option looks cleaner, the page says so, and the captain decides.</div>
+</div>
+<p class="small mute" style="margin-top:28px">Bands follow India's CPCB PM2.5 breakpoints, which are defined for 24-hour averages; here they're a practical guide for a 1–3 hour session. Not medical advice.</p>
+</main>
+
+<script id="sample" type="application/json">{"generated_at":"2026-12-17T04:23:00+00:00","tz_offset_min":330,"duration_h":2,"recommendation":{"ground_id":"main","ground_name":"Main Ground","start":"2026-12-17T09:30:00+00:00","start_local":"Thu 15:00","available":true,"pm25":72.0,"sigma":20.9,"plausible_worst":93.0,"confidence":"medium","band":"Moderate","advice":"Fine for most; asthmatic players keep inhalers handy","note":"East Turf at Thu 15:00 might be cleaner (~70), but its reading is low-confidence; the pick is the safer bet."},"ranked_options":[{"ground_id":"main","ground_name":"Main Ground","start":"2026-12-17T09:30:00+00:00","start_local":"Thu 15:00","available":true,"pm25":72.0,"sigma":20.9,"plausible_worst":93.0,"confidence":"medium","band":"Moderate"},{"ground_id":"main","ground_name":"Main Ground","start":"2026-12-17T10:30:00+00:00","start_local":"Thu 16:00","available":true,"pm25":84.3,"sigma":27.6,"plausible_worst":111.9,"confidence":"medium","band":"Moderate"},{"ground_id":"east","ground_name":"East Turf","start":"2026-12-17T09:30:00+00:00","start_local":"Thu 15:00","available":true,"pm25":70.3,"sigma":43.3,"plausible_worst":113.6,"confidence":"low","band":"Moderate"},{"ground_id":"east","ground_name":"East Turf","start":"2026-12-17T10:30:00+00:00","start_local":"Thu 16:00","available":true,"pm25":82.4,"sigma":54.1,"plausible_worst":136.5,"confidence":"low","band":"Moderate"},{"ground_id":"main","ground_name":"Main Ground","start":"2026-12-17T11:30:00+00:00","start_local":"Thu 17:00","available":true,"pm25":101.0,"sigma":35.7,"plausible_worst":136.7,"confidence":"medium","band":"Poor"},{"ground_id":"east","ground_name":"East Turf","start":"2026-12-17T11:30:00+00:00","start_local":"Thu 17:00","available":true,"pm25":98.8,"sigma":67.0,"plausible_worst":165.8,"confidence":"low","band":"Poor"},{"ground_id":"main","ground_name":"Main Ground","start":"2026-12-18T02:30:00+00:00","start_local":"Fri 08:00","available":true,"pm25":133.9,"sigma":71.1,"plausible_worst":205.0,"confidence":"low","band":"Very Poor"},{"ground_id":"main","ground_name":"Main Ground","start":"2026-12-18T01:30:00+00:00","start_local":"Fri 07:00","available":true,"pm25":149.6,"sigma":75.5,"plausible_worst":225.1,"confidence":"low","band":"Very Poor"}],"grounds":[{"id":"main","name":"Main Ground","lat":19.2352,"lon":72.9818,"now":{"pm25":124.6,"sigma":13.6,"confidence":"high","band":{"name":"Very Poor","advice":"Light nets only, or move indoors"}},"evidence":[{"station_id":"mock-campus","station_name":"Campus monitor (sample)","distance_km":0.1,"last_reported":"2026-12-17T04:15:00Z","age_h":0.13,"freshness":"fresh","reported_value":125.0,"weight_share":0.955,"learned_profile":false},{"station_id":"mock-far","station_name":"City station (sample)","distance_km":6.7,"last_reported":"2026-12-17T00:13:00Z","age_h":4.17,"freshness":"stale","reported_value":140.0,"weight_share":0.045,"learned_profile":false}],"slots":[{"start":"2026-12-17T09:30:00+00:00","start_local":"Thu 15:00","available":true,"pm25":72.0,"sigma":20.9,"plausible_worst":93.0,"confidence":"medium","band":"Moderate"},{"start":"2026-12-17T10:30:00+00:00","start_local":"Thu 16:00","available":true,"pm25":84.3,"sigma":27.6,"plausible_worst":111.9,"confidence":"medium","band":"Moderate"},{"start":"2026-12-17T11:30:00+00:00","start_local":"Thu 17:00","available":true,"pm25":101.0,"sigma":35.7,"plausible_worst":136.7,"confidence":"medium","band":"Poor"},{"start":"2026-12-18T00:30:00+00:00","start_local":"Fri 06:00","available":true,"pm25":152.4,"sigma":75.5,"plausible_worst":227.8,"confidence":"low","band":"Very Poor"},{"start":"2026-12-18T01:30:00+00:00","start_local":"Fri 07:00","available":true,"pm25":149.6,"sigma":75.5,"plausible_worst":225.1,"confidence":"low","band":"Very Poor"},{"start":"2026-12-18T02:30:00+00:00","start_local":"Fri 08:00","available":true,"pm25":133.9,"sigma":71.1,"plausible_worst":205.0,"confidence":"low","band":"Very Poor"}]},{"id":"east","name":"East Turf","lat":19.17,"lon":73.125,"now":{"pm25":120.9,"sigma":54.3,"confidence":"low","band":{"name":"Very Poor","advice":"Light nets only, or move indoors"}},"evidence":[{"station_id":"mock-campus","station_name":"Campus monitor (sample)","distance_km":16.8,"last_reported":"2026-12-17T04:15:00Z","age_h":0.13,"freshness":"fresh","reported_value":125.0,"weight_share":0.504,"learned_profile":false},{"station_id":"mock-far","station_name":"City station (sample)","distance_km":10.4,"last_reported":"2026-12-17T00:13:00Z","age_h":4.17,"freshness":"stale","reported_value":140.0,"weight_share":0.496,"learned_profile":false}],"slots":[{"start":"2026-12-17T09:30:00+00:00","start_local":"Thu 15:00","available":true,"pm25":70.3,"sigma":43.3,"plausible_worst":113.6,"confidence":"low","band":"Moderate"},{"start":"2026-12-17T10:30:00+00:00","start_local":"Thu 16:00","available":true,"pm25":82.4,"sigma":54.1,"plausible_worst":136.5,"confidence":"low","band":"Moderate"},{"start":"2026-12-17T11:30:00+00:00","start_local":"Thu 17:00","available":true,"pm25":98.8,"sigma":67.0,"plausible_worst":165.8,"confidence":"low","band":"Poor"},{"start":"2026-12-18T00:30:00+00:00","start_local":"Fri 06:00","available":true,"pm25":149.8,"sigma":116.4,"plausible_worst":266.2,"confidence":"low","band":"Very Poor"},{"start":"2026-12-18T01:30:00+00:00","start_local":"Fri 07:00","available":true,"pm25":147.1,"sigma":116.4,"plausible_worst":263.5,"confidence":"low","band":"Very Poor"},{"start":"2026-12-18T02:30:00+00:00","start_local":"Fri 08:00","available":true,"pm25":131.7,"sigma":109.6,"plausible_worst":241.4,"confidence":"low","band":"Very Poor"}]}],"stations":[{"id":"mock-campus","name":"Campus monitor (sample)","lat":19.236,"lon":72.981,"latest_value":125.0,"latest_time":"2026-12-17T04:15:00Z","age_h":0.13},{"id":"mock-far","name":"City station (sample)","lat":19.196,"lon":73.03,"latest_value":140.0,"latest_time":"2026-12-17T00:13:00Z","age_h":4.17}]}</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BANDS = [[30,'Good','--g'],[60,'Satisfactory','--s'],[90,'Moderate','--m'],[120,'Poor','--p'],[250,'Very Poor','--vp'],[300,'Severe','--sv']];
+const MAX = 300;
+const API = (window.CLEAR_AIR_CONFIG || {}).apiUrl || '';
+const sample = JSON.parse($('sample').textContent);
+
+function ago(h) {
+  if (h == null) return 'never';
+  const m = Math.round(h * 60);
+  if (m < 60) return m + ' min ago';
+  return Math.floor(m / 60) + ' h ' + (m % 60) + ' min ago';
+}
+function fresh(h){ return h <= 1.5 ? 'fresh' : h <= 4 ? 'ageing' : 'stale'; }
+const pct = v => Math.max(0, Math.min(100, v / MAX * 100));
+const track = BANDS.map((b, i) => {
+  const lo = i ? BANDS[i-1][0] : 0;
+  return `<i style="width:${(Math.min(b[0],MAX)-lo)/MAX*100}%;background:var(${b[2]})"></i>`;
+}).join('');
+
+function render(d, demo) {
+  const ref = demo ? new Date(d.generated_at) : new Date();
+  const hoursSince = t => t ? (ref - new Date(t)) / 3.6e6 : null;
+  const tzMin = d.tz_offset_min || 330;
+  const genLocal = new Date(new Date(d.generated_at).getTime() + tzMin * 6e4).toISOString().slice(11, 16);
+  $('status').textContent = demo
+    ? `Sample data (two made-up stations), as of ${genLocal} local time · connect the API for live readings`
+    : `Live · computed ${ago(hoursSince(d.generated_at))}`;
+
+  const r = d.recommendation;
+  if (!r) {
+    $('headline').textContent = 'No station within 25 km has reported in the last 12 hours.';
+    $('subline').textContent = "Can't recommend a window without a reading. Check again later.";
+    $('slab').hidden = true; $('note').hidden = true;
+  } else {
+    $('headline').textContent = `Practise at ${r.ground_name}, ${r.start_local}.`;
+    $('subline').textContent = `${d.duration_h} h session · ${r.band} expected · ${r.confidence} confidence`;
+    $('slab').hidden = false;
+    $('pickWhen').textContent = `${r.ground_name} · ${r.start_local}`;
+    $('pickVal').textContent = Math.round(r.pm25);
+    $('pickSig').textContent = `± ${Math.round(r.sigma)}`;
+    $('pickBand').textContent = `${r.band}: ${r.advice}`;
+    $('note').hidden = !r.note; $('note').textContent = r.note || '';
+  }
+
+  const starts = [...new Set(d.grounds.flatMap(g => g.slots.map(s => s.start)))].sort();
+  $('slots').innerHTML = starts.map(st => {
+    const lanes = d.grounds.map(g => {
+      const s = g.slots.find(x => x.start === st);
+      if (!s || !s.available) return `<div class="lane"><span>${esc(g.name)}</span><span class="mute small">No usable reading</span></div>`;
+      const best = r && r.ground_id === g.id && r.start === st;
+      const lo = pct(s.pm25 - s.sigma), hi = pct(s.pm25 + s.sigma);
+      return `<div class="lane${best ? ' best' : ''}"><span>${esc(g.name)}</span>
+        <div class="track" aria-label="${esc(g.name)} ${Math.round(s.pm25)} plus or minus ${Math.round(s.sigma)}">${track}
+          <span class="rng" style="left:${lo}%;width:${hi-lo}%"></span><span class="dot" style="left:${pct(s.pm25)}%"></span></div>
+        <span class="v">${Math.round(s.pm25)} ± ${Math.round(s.sigma)}<span class="conf ${esc(s.confidence)}">${esc(s.confidence)}</span></span></div>`;
+    }).join('');
+    const label = d.grounds.flatMap(g => g.slots).find(x => x.start === st && x.start_local);
+    return `<div class="row"><div class="when">${esc(label ? label.start_local : st)}</div><div class="lanes">${lanes}</div></div>`;
+  }).join('');
+  $('legend').innerHTML = BANDS.map((b, i) => `<span><b style="background:var(${b[2]})"></b>${b[1]} ${i ? BANDS[i-1][0] + 1 : 0}${i < BANDS.length - 1 ? '–' + b[0] : '+'}</span>`).join('');
+
+  $('evidence').innerHTML = d.grounds.map(g => {
+    const n = g.now;
+    const head = n ? `${Math.round(n.pm25)} ± ${Math.round(n.sigma)} µg/m³ now · ${esc(n.band.name)} · <span class="conf ${esc(n.confidence)}">${esc(n.confidence)} confidence</span>` : 'No usable station';
+    const sts = g.evidence.map(e => {
+      const h = hoursSince(e.last_reported);
+      return `<div class="st"><span class="name">${esc(e.station_name)}</span><span class="age ${fresh(h)}">${ago(h)}</span>
+        <span class="mute small">${e.distance_km} km away · reported ${Math.round(e.reported_value)} µg/m³${e.learned_profile ? '' : ' · default smog curve'}</span>
+        <span class="small">${Math.round(e.weight_share * 100)}% of estimate</span>
+        <div class="share"><i style="width:${e.weight_share * 100}%"></i></div></div>`;
+    }).join('');
+    return `<div class="gcard"><h3>${esc(g.name)}</h3><div class="small">${head}</div>${sts}</div>`;
+  }).join('');
+}
+
+async function load() {
+  const dur = $('dur').value;
+  if (!API) {
+    render(sample, true);
+    if (dur !== String(sample.duration_h)) $('status').textContent += ' · session length applies once the API is connected';
+    return;
+  }
+  $('status').textContent = 'Loading…';
+  try {
+    const res = await fetch(`${API.replace(/\/$/, '')}/?duration=${dur}`);
+    if (!res.ok) throw new Error(res.status);
+    render(await res.json(), false);
+  } catch (e) {
+    render(sample, true);
+    $('status').textContent = `Couldn't reach the API (${e.message}); showing sample data`;
+  }
+}
+$('refresh').addEventListener('click', load);
+$('dur').addEventListener('change', load);
+load();
+}
+</script>
+</body>
+</html>

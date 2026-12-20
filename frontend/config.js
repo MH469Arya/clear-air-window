@@ -1,0 +1,1 @@
+window.CLEAR_AIR_CONFIG = { apiUrl: "https://gkgkqqiomgao3h4btuflzpolh40spizi.lambda-url.ap-south-1.on.aws/" };
