@@ -2,8 +2,8 @@
 
 **Pick when and where your campus cricket team should practise during winter smog, with an honest error bar on every number.**
 
-🔗 **Live demo:** http://clear-air-window-arya-2026.s3-website.ap-south-1.amazonaws.com
-🎥 **Demo video:** _add your YouTube link here_
+🔗 **Live demo:** https://clear-air-window-vzvooz.amplify.app
+🎥 **Demo video:** https://youtu.be/70rt268fi7c
 
 ![Clear Air Window running live on AWS](docs/screenshot-live.png)
 
@@ -37,10 +37,10 @@ For every ground, the page shows which stations it used, how far away each one i
 | **Amazon EventBridge Scheduler** | Runs `ingest` every 15 minutes and `learn_profile` nightly at 02:30 IST |
 | **Amazon DynamoDB** | Single-table design: grounds, stations (latest reading + learned curve), reading history with a 15-day TTL |
 | **Lambda function URL** | Public HTTPS API for the page, with CORS limited to the site's origin |
-| **Amazon S3** | Static website hosting for the front-end |
+| **AWS Amplify Hosting** | Serves the front-end over HTTPS (deployed from a .zip, no build step) |
 | **AWS CloudFormation + IAM** | Created by SAM; each function gets its own least-privilege role |
 
-**AWS open source tools:** AWS SAM and the SAM CLI (infrastructure as code: one `template.yaml` builds and deploys everything), the AWS CLI v2 (`aws login`, invoking functions, S3 upload) and boto3/botocore (the Python SDK used in every Lambda).
+**AWS open source tools:** AWS SAM and the SAM CLI (infrastructure as code: one `template.yaml` builds and deploys everything), the AWS CLI v2 (`aws login`, invoking functions, testing the API) and boto3/botocore (the Python SDK used in every Lambda).
 
 ### DynamoDB layout
 
@@ -69,11 +69,12 @@ python scripts/seed_grounds.py <TableName> east "East Turf" 19.1700 73.1250
 aws lambda invoke --function-name <IngestFunction> out.json
 curl <ApiUrl>
 
-# Front-end on S3
-#   set apiUrl in frontend/config.js, then:
-aws s3 sync frontend/ s3://<bucket>
-# enable static website hosting and a public-read bucket policy, then lock CORS:
-sam deploy --parameter-overrides Provider=mock OpenAQApiKey=none AllowedOrigin=http://<bucket>.s3-website.<region>.amazonaws.com
+# Front-end on AWS Amplify Hosting
+#   set apiUrl in frontend/config.js, then zip the two files:
+tar -a -c -f site.zip -C frontend index.html config.js
+#   Amplify console > Create app > Continue with .zip upload > site.zip (no build)
+#   then allow only that site to call the API:
+sam deploy --parameter-overrides Provider=mock OpenAQApiKey=none AllowedOrigin=https://<your-app>.amplify.app
 ```
 
 If the function URL returns `403 Forbidden`, add the `lambda:InvokeFunction` permission:
@@ -95,7 +96,7 @@ src/ingest.py          scheduled data collection (mock or OpenAQ)
 src/learn_profile.py   nightly daily-smog-curve learning
 src/recommend.py       API handler
 src/store.py           DynamoDB access
-frontend/              static page (index.html, config.js)
+frontend/              static page for Amplify Hosting (index.html, config.js)
 scripts/               seed grounds, regenerate demo data
 tests/                 pytest suite
 ```
@@ -103,7 +104,6 @@ tests/                 pytest suite
 ## Roadmap
 
 - Live OpenAQ / CPCB readings and real campus ground coordinates
-- HTTPS via CloudFront in front of a private S3 bucket
 - Calibrate the error constants against how each estimate compared with the next real reading
 
 ## Notes
