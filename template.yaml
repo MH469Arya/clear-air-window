@@ -1,0 +1,97 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Clear Air Window - pick a cricket practice time and ground during winter smog
+
+Parameters:
+  Provider:
+    Type: String
+    Default: mock
+    AllowedValues: [mock, openaq]
+    Description: "mock = sample data (no key needed); openaq = live readings"
+  OpenAQApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+  TzOffsetMin:
+    Type: Number
+    Default: 330   # IST
+  AllowedOrigin:
+    Type: String
+    Default: "*"
+    Description: Set to your Amplify domain once deployed
+
+Globals:
+  Function:
+    Runtime: python3.12
+    CodeUri: src/
+    Architectures: [arm64]
+    MemorySize: 256
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref Table
+        TZ_OFFSET_MIN: !Ref TzOffsetMin
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: PK, AttributeType: S }
+        - { AttributeName: SK, AttributeType: S }
+      KeySchema:
+        - { AttributeName: PK, KeyType: HASH }
+        - { AttributeName: SK, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+
+  IngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: ingest.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          PROVIDER: !Ref Provider
+          OPENAQ_API_KEY: !Ref OpenAQApiKey
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+      Events:
+        Every15Min:
+          Type: ScheduleV2          # EventBridge Scheduler
+          Properties:
+            ScheduleExpression: rate(15 minutes)
+            RetryPolicy: { MaximumRetryAttempts: 1 }
+
+  LearnProfileFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: learn_profile.handler
+      Timeout: 120
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+      Events:
+        Nightly:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(30 2 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+
+  RecommendFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: recommend.handler
+      Timeout: 10
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref Table }
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins: [!Ref AllowedOrigin]
+          AllowMethods: [GET]
+
+Outputs:
+  ApiUrl:
+    Description: Put this in the Amplify env var API_URL
+    Value: !GetAtt RecommendFunctionUrl.FunctionUrl
+  TableName:
+    Value: !Ref Table
